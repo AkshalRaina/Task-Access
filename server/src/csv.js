@@ -1,5 +1,6 @@
 // CSV parsing and column type inference. No database code here, so it is easy to unit-test.
 
+//parses the file, detects delimiter and column types, converts numbers and dates
 export function detectDelimiter(text) {
   const sample = text.slice(0, 20000);
   const counts = { ',': 0, ';': 0, '\t': 0, '|': 0 };

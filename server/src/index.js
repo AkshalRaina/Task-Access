@@ -16,10 +16,17 @@ try {
 // Remove datasets left half-imported by a crash.
 const { Dataset, Row } = await import('./models.js');
 const stale = await Dataset.find({ status: 'importing' }, { _id: 1 }).lean();
+// Mongoose wraps every result in a full document object,.lean() tells Mongoose to skip all that and return plain JavaScript objects, exactly as MongoDB sent them:
+
 if (stale.length) {
   const ids = stale.map((d) => d._id);
   await Row.deleteMany({ dataset: { $in: ids } });
   await Dataset.deleteMany({ _id: { $in: ids } });
 }
+//Each upload happens in steps (in routes.js, the POST /datasets route):
+// if the server process dies mid-upload
+//The database is then left with a Dataset stuck at importing and only some of its rows
+// So it's deleted: its rows first, then the Dataset document. That keeps the database consistent
 
 createApp().listen(PORT, () => console.log(`API listening on http://localhost:${PORT}`));
+

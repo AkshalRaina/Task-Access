@@ -2,6 +2,7 @@
 // Each row document stores its cells as arrays indexed by column:
 //   s: raw strings, n: parsed numbers (number columns), d: yyyymmdd keys (date columns)
 import { parseNum, parseDateKey } from './csv.js';
+// turns your filters, search and sort into MongoDB queries
 
 export const OPS = {
   text: ['contains', 'not_contains', 'equals', 'not_equals', 'starts', 'ends', 'in', 'regex', 'empty', 'not_empty'],
@@ -19,6 +20,10 @@ const bad = (state, msg) => ({ state, msg });
 
 /** Returns { state: 'ok', query } or { state: 'incomplete' | 'invalid', msg }. */
 export function buildPredicate(f, types) {
+  // it builds the mongodb query for a single filter
+  // f: { col: 1, op: 'gt', value: '10' }
+  // types: ['string', 'number', 'date']
+  // returns: { state: 'ok', query: { 'n.1': { $gt: 10 } } }
   const c = Number(f.col);
   if (!Number.isInteger(c) || c < 0 || c >= types.length) return bad('invalid', 'unknown column');
   const type = types[c];

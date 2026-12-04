@@ -7,6 +7,9 @@ import FilterPanel from './components/FilterPanel.jsx';
 import DataTable from './components/DataTable.jsx';
 import Pager from './components/Pager.jsx';
 
+
+//The custom hook useDebounced(value, 200) waits 200 ms 
+// after the user stops typing before sending a query, instead of sending one request per key press.
 function useDebounced(value, ms) {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -15,6 +18,12 @@ function useDebounced(value, ms) {
   }, [value, ms]);
   return debounced;
 }
+
+// use memo - building queryBody only when its inputs change, statsById, filteredCols
+
+//Component tree: App holds all the state and passes it down to Sidebar, UploadPanel, FilterPanel → FilterRow, DataTable and Pager.
+// Props down, callbacks up: children don't change data themselves. They call functions like onOpen, onDelete and onChange that App passes in.
+// Why state lives in App: the filters, search, sort and page all feed one server query, so they need to be in one place ("lifting state up").
 
 const fmt = (n) => n.toLocaleString();
 
@@ -82,14 +91,26 @@ export default function App() {
       setError(e.message);
     }
   }
+  //When the query changes, the previous request is aborted.
+  //  Without this, an old, slower response could arrive last and overwrite newer
+  //  results (a race condition).
+  /*
+  Typing in a filter, changing the search, clicking a column header or changing
+  the page updates one piece of state in App:
+  filters, matchMode, search, sort, page or pageSize.
+
+  */
 
   // ----- Server query (debounced so typing in a filter doesn't fire a request per key) -----
   const queryBody = useMemo(
     () => ({ filters, matchMode, search, sort, page, pageSize }),
     [filters, matchMode, search, sort, page, pageSize],
   );
+
+  //Wait until typing stops, then send request
   const debouncedBody = useDebounced(queryBody, 200);
 
+  // Send it and cancel the previous one
   useEffect(() => {
     if (!current) return undefined;
     const ctl = new AbortController();
@@ -102,7 +123,7 @@ export default function App() {
       })
       .catch((e) => { if (e.name !== 'AbortError') setError(e.message); })
       .finally(() => { if (!ctl.signal.aborted) setLoading(false); });
-    return () => ctl.abort();
+    return () => ctl.abort(); // cleanup: cancel if the query changes again
   }, [current, debouncedBody]);
 
   // ----- Value suggestions for text filters -----
@@ -113,7 +134,7 @@ export default function App() {
       requestedSuggestions.current.add(f.col);
       api.values(current._id, f.col)
         .then(({ values }) => setSuggestions((s) => ({ ...s, [f.col]: values })))
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [filters, current]);
 
